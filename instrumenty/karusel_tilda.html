@@ -1,0 +1,90 @@
+<!-- Листание отзывов: свой код, без сторонних библиотек. Блок с отзывами - Zero-блок с классом uc-swiper,
+     карточки - группы с классом slide, стрелки - кнопки со ссылками #prev и #next. -->
+<style>
+.uc-swiper .otz-ramka{touch-action:pan-y}
+.uc-swiper .otz-lenta{transition:transform .45s ease}
+.uc-swiper .otz-lenta.otz-srazu{transition:none}
+.uc-swiper .otz-tyanut,.uc-swiper .otz-tyanut *{cursor:grabbing;-webkit-user-select:none;user-select:none}
+.uc-swiper .otz-strelka{transition:opacity .25s}
+.uc-swiper .otz-konec{opacity:.35}
+@media (prefers-reduced-motion:reduce){.uc-swiper .otz-lenta{transition:none}}
+</style>
+<script>
+(function () {
+  function zapusk(blok) {
+    var karty = [].slice.call(blok.querySelectorAll('.t396__group.slide'));
+    if (karty.length < 2 || blok.getAttribute('data-otz')) return;
+    blok.setAttribute('data-otz', '1');
+    var lenta = karty[0].parentElement, ramka = lenta.parentElement, nomer = 0;
+    var strelki = [].slice.call(blok.querySelectorAll('a[href="#prev"],a[href="#next"]'));
+    lenta.classList.add('otz-lenta'); ramka.classList.add('otz-ramka');
+
+    // Tilda увеличивает блок под ширину окна: переводим пиксели экрана в пиксели блока
+    function masshtab() { return lenta.getBoundingClientRect().width / lenta.offsetWidth || 1; }
+    function sdvig(i) { return (karty[i].getBoundingClientRect().left - karty[0].getBoundingClientRect().left) / masshtab(); }
+    function postavit(x) { lenta.style.transform = 'translate3d(' + x + 'px,0,0)'; }
+    function pokazat(i, srazu) {
+      nomer = Math.max(0, Math.min(karty.length - 1, i));
+      lenta.classList.toggle('otz-srazu', !!srazu);
+      postavit(-sdvig(nomer));
+      strelki.forEach(function (a) {
+        var konec = nomer === (a.getAttribute('href') === '#prev' ? 0 : karty.length - 1);
+        var knopka = a.closest('.t396__elem') || a;
+        knopka.classList.toggle('otz-konec', konec);
+        a.setAttribute('aria-disabled', konec ? 'true' : 'false');
+      });
+    }
+
+    strelki.forEach(function (a) {
+      var nazad = a.getAttribute('href') === '#prev';
+      (a.closest('.t396__elem') || a).classList.add('otz-strelka');
+      a.setAttribute('role', 'button');
+      a.setAttribute('aria-label', nazad ? 'Предыдущий отзыв' : 'Следующий отзыв');
+      a.addEventListener('click', function (e) {
+        e.preventDefault(); e.stopPropagation();
+        pokazat(nomer + (nazad ? -1 : 1));
+      });
+    });
+
+    // листание пальцем и мышью; прокрутка страницы вверх-вниз остаётся за браузером
+    var x0, y0, dx = 0, id = null, tyanem = false, byloTyanuto = false;
+    ramka.addEventListener('pointerdown', function (e) {
+      if (id !== null || e.button || e.target.closest('video,iframe')) return;
+      id = e.pointerId; x0 = e.clientX; y0 = e.clientY; dx = 0; tyanem = byloTyanuto = false;
+    });
+    window.addEventListener('pointermove', function (e) {
+      if (e.pointerId !== id) return;
+      dx = e.clientX - x0;
+      if (!tyanem) {
+        if (Math.abs(dx) < 8) return;
+        if (Math.abs(dx) < Math.abs(e.clientY - y0)) { id = null; return; }
+        tyanem = byloTyanuto = true;
+        lenta.classList.add('otz-srazu'); ramka.classList.add('otz-tyanut');
+      }
+      var kray = (nomer === 0 && dx > 0) || (nomer === karty.length - 1 && dx < 0);
+      postavit(-sdvig(nomer) + dx / masshtab() * (kray ? .3 : 1));
+    });
+    function otpustit(e) {
+      if (e.pointerId !== id) return;
+      id = null;
+      if (!tyanem) return;
+      tyanem = false; ramka.classList.remove('otz-tyanut');
+      var shag = Math.abs(karty[1].getBoundingClientRect().left - karty[0].getBoundingClientRect().left) || 1;
+      var skolko = Math.abs(dx) < 40 ? 0 : Math.max(1, Math.round(Math.abs(dx) / shag));
+      pokazat(nomer + (dx < 0 ? skolko : -skolko));
+    }
+    window.addEventListener('pointerup', otpustit);
+    window.addEventListener('pointercancel', otpustit);
+    ramka.addEventListener('dragstart', function (e) { e.preventDefault(); });
+    ramka.addEventListener('click', function (e) {          // конец перетаскивания - не нажатие
+      if (byloTyanuto) { byloTyanuto = false; e.preventDefault(); e.stopPropagation(); }
+    }, true);
+
+    window.addEventListener('resize', function () { pokazat(nomer, true); });
+    window.addEventListener('load', function () { pokazat(nomer, true); });
+    pokazat(0, true);
+  }
+  function vse() { [].slice.call(document.querySelectorAll('.uc-swiper')).forEach(zapusk); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', vse); else vse();
+})();
+</script>
